@@ -1,0 +1,699 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MindGuard</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="claude:search" content="MindGuard is a scam message checker. Paste a suspicious SMS, email or chat message and it shows a risk score from 0 to 100, a LOW, MEDIUM or HIGH level, a possible scam category, an explanation and safety advice. It also has a saved history, a five question awareness quiz and safety tips. Rule-based educational tool, a web version of a C++ console project.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+  /* Layout concept: one narrow working column, a tab bar on top, results read top to bottom like a lab report. */
+  :root {
+    --bg: #f3f5f8;
+    --surface: #ffffff;
+    --surface-2: #eaeef3;
+    --fg: #17202e;
+    --muted: #5a6577;
+    --line: #d5dbe4;
+    --accent: #1b5fd1;
+    --accent-fg: #ffffff;
+    --low: #1a7f4b;
+    --low-bg: #dff3e7;
+    --mid: #96610a;
+    --mid-bg: #fbecc9;
+    --high: #b4231f;
+    --high-bg: #fbe0de;
+    --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --font-data: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #10151d;
+      --surface: #182030;
+      --surface-2: #212b3d;
+      --fg: #e6ebf3;
+      --muted: #9aa6ba;
+      --line: #2e3a50;
+      --accent: #6ea3ff;
+      --accent-fg: #0b1220;
+      --low: #5fd394;
+      --low-bg: #123424;
+      --mid: #f0b64f;
+      --mid-bg: #3b2c0c;
+      --high: #ff8d87;
+      --high-bg: #421a19;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #10151d;
+    --surface: #182030;
+    --surface-2: #212b3d;
+    --fg: #e6ebf3;
+    --muted: #9aa6ba;
+    --line: #2e3a50;
+    --accent: #6ea3ff;
+    --accent-fg: #0b1220;
+    --low: #5fd394;
+    --low-bg: #123424;
+    --mid: #f0b64f;
+    --mid-bg: #3b2c0c;
+    --high: #ff8d87;
+    --high-bg: #421a19;
+    color-scheme: dark;
+  }
+
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--font-body);
+    font-size: 16px;
+    line-height: 1.55;
+    padding-block: 20px 48px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  .wrap { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+
+  h1 { font-size: 1.6rem; line-height: 1.2; margin: 0; letter-spacing: -0.01em; text-wrap: balance; }
+  h2 { font-size: 1.05rem; margin: 0 0 8px; text-wrap: balance; }
+  p { margin: 0; }
+  .sub { color: var(--muted); font-size: 0.95rem; }
+
+  .notice {
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 10px 14px;
+    font-size: 0.9rem;
+  }
+  .notice strong { font-weight: 600; }
+
+  nav { display: flex; gap: 4px; border-bottom: 1px solid var(--line); overflow-x: auto; }
+  nav button {
+    font: inherit; font-weight: 500; color: var(--muted);
+    background: none; border: 0; border-bottom: 3px solid transparent;
+    padding: 10px 14px; cursor: pointer; white-space: nowrap;
+  }
+  nav button[aria-selected="true"] { color: var(--fg); border-bottom-color: var(--accent); }
+  nav button:hover { color: var(--fg); }
+
+  button:focus-visible, textarea:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  .panel { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 16px; min-width: 0; }
+
+  label { font-weight: 500; display: block; margin-bottom: 6px; }
+  textarea {
+    width: 100%; min-height: 130px; resize: vertical;
+    font: inherit; color: var(--fg); background: var(--bg);
+    border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px;
+  }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .btn {
+    font: inherit; font-weight: 500; cursor: pointer;
+    background: var(--accent); color: var(--accent-fg);
+    border: 1px solid var(--accent); border-radius: 6px; padding: 9px 16px;
+  }
+  .btn.secondary { background: transparent; color: var(--fg); border-color: var(--line); }
+  .btn.small { padding: 5px 10px; font-size: 0.85rem; }
+  .btn:hover { filter: brightness(1.08); }
+  .err { color: var(--high); font-weight: 500; }
+  .samples-label { color: var(--muted); font-size: 0.85rem; }
+
+  /* Result */
+  .score-head { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: baseline; }
+  .score-num { font-family: var(--font-data); font-size: 2.6rem; font-weight: 500; line-height: 1; }
+  .score-num small { font-size: 1rem; color: var(--muted); }
+  .pill { display: inline-block; font-weight: 600; font-size: 0.85rem; letter-spacing: 0.06em; padding: 3px 10px; border-radius: 999px; }
+  .pill.LOW { background: var(--low-bg); color: var(--low); }
+  .pill.MEDIUM { background: var(--mid-bg); color: var(--mid); }
+  .pill.HIGH { background: var(--high-bg); color: var(--high); }
+  .meter { position: relative; height: 12px; background: var(--surface-2); border-radius: 6px; margin: 14px 0 4px; overflow: hidden; }
+  .meter-fill { height: 100%; border-radius: 6px; }
+  .meter-fill.LOW { background: var(--low); }
+  .meter-fill.MEDIUM { background: var(--mid); }
+  .meter-fill.HIGH { background: var(--high); }
+  .tick { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--bg); }
+  .scale { position: relative; height: 1.3em; font-family: var(--font-data); font-size: 0.75rem; color: var(--muted); }
+  .scale span { position: absolute; top: 0; white-space: nowrap; padding-left: 4px; }
+  .scale span.end { padding-left: 0; padding-right: 0; }
+  .meta { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-top: 14px; }
+  .meta dt { font-size: 0.8rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+  .meta dd { margin: 2px 0 0; font-weight: 500; }
+
+  .tablewrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); }
+  th { font-size: 0.8rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; font-weight: 500; }
+  td.num, th.num { text-align: right; font-family: var(--font-data); font-variant-numeric: tabular-nums; }
+  tr.total td { font-weight: 600; border-bottom: 0; }
+  code, .mono { font-family: var(--font-data); font-size: 0.9em; }
+
+  ul.plain, ol.plain { margin: 0; padding-left: 1.25rem; display: flex; flex-direction: column; gap: 6px; }
+  details summary { cursor: pointer; font-weight: 600; }
+  details[open] summary { margin-bottom: 10px; }
+  .fine { font-size: 0.88rem; color: var(--muted); }
+  .example-tag { font-size: 0.8rem; color: var(--muted); }
+
+  /* History */
+  .hist { display: flex; flex-direction: column; gap: 10px; }
+  .hist-item { border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; background: var(--surface); }
+  .hist-top { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin-bottom: 4px; }
+  .hist-msg { overflow-wrap: anywhere; }
+  .hist-time { color: var(--muted); font-size: 0.8rem; font-family: var(--font-data); }
+
+  /* Quiz */
+  .opts { display: flex; flex-direction: column; gap: 8px; margin: 12px 0; }
+  .opt {
+    font: inherit; text-align: left; color: var(--fg); cursor: pointer;
+    background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px;
+  }
+  .opt:hover:not([disabled]) { border-color: var(--accent); }
+  .opt.right { border-color: var(--low); background: var(--low-bg); }
+  .opt.wrong { border-color: var(--high); background: var(--high-bg); }
+  .opt[disabled] { cursor: default; color: var(--fg); }
+  .qcount { font-family: var(--font-data); font-size: 0.85rem; color: var(--muted); }
+  .feedback { margin: 4px 0 12px; }
+  .feedback b.ok { color: var(--low); }
+  .feedback b.no { color: var(--high); }
+
+  footer { color: var(--muted); font-size: 0.85rem; }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .meter-fill { transition: width 0.4s ease; }
+  }
+</style>
+
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>MindGuard</h1>
+    <p class="sub">Smart Scam &amp; Fraud Awareness System</p>
+  </header>
+
+  <div class="notice" role="note">
+    <strong>Educational, rule-based warning tool.</strong> It is not guaranteed fraud detection. A LOW score does not mean a message is safe, and a HIGH score does not prove it is a scam. Never type a real OTP, PIN or password here.
+  </div>
+
+  <nav role="tablist" aria-label="MindGuard sections">
+    <button role="tab" id="tab-analyze" aria-selected="true" aria-controls="panel-analyze" data-tab="analyze">Analyze message</button>
+    <button role="tab" id="tab-history" aria-selected="false" aria-controls="panel-history" data-tab="history">History</button>
+    <button role="tab" id="tab-quiz" aria-selected="false" aria-controls="panel-quiz" data-tab="quiz">Awareness quiz</button>
+    <button role="tab" id="tab-tips" aria-selected="false" aria-controls="panel-tips" data-tab="tips">Safety tips</button>
+  </nav>
+
+  <!-- Analyze: covers menu options 1, 2 and 3 -->
+  <section class="panel" id="panel-analyze" role="tabpanel" aria-labelledby="tab-analyze">
+    <div class="card">
+      <label for="msg">Paste or type the message to check</label>
+      <textarea id="msg" spellcheck="false"></textarea>
+      <div class="row" style="margin-top:10px">
+        <button class="btn" id="analyze-btn" type="button">Analyze</button>
+        <button class="btn secondary" id="clear-btn" type="button">Clear</button>
+        <span class="err" id="msg-err" role="alert"></span>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <span class="samples-label">Try an example:</span>
+        <button class="btn secondary small" type="button" data-sample="0">Normal</button>
+        <button class="btn secondary small" type="button" data-sample="1">Delivery fee</button>
+        <button class="btn secondary small" type="button" data-sample="2">Bank OTP</button>
+        <button class="btn secondary small" type="button" data-sample="3">Prize link</button>
+      </div>
+    </div>
+    <div id="result" aria-live="polite"></div>
+  </section>
+
+  <section class="panel" id="panel-history" role="tabpanel" aria-labelledby="tab-history" hidden>
+    <div class="card">
+      <h2>Analysis history</h2>
+      <p class="fine" id="hist-note">Every analysis is saved in this browser only. Nothing is sent anywhere.</p>
+      <div class="row" style="margin:10px 0">
+        <button class="btn secondary small" id="hist-clear" type="button">Clear history</button>
+        <span class="fine" id="hist-confirm"></span>
+      </div>
+      <div class="hist" id="hist-list"></div>
+    </div>
+  </section>
+
+  <section class="panel" id="panel-quiz" role="tabpanel" aria-labelledby="tab-quiz" hidden>
+    <div class="card" id="quiz-box"></div>
+  </section>
+
+  <section class="panel" id="panel-tips" role="tabpanel" aria-labelledby="tab-tips" hidden>
+    <div class="card">
+      <h2>Safety tips</h2>
+      <ol class="plain" id="tips-list"></ol>
+    </div>
+  </section>
+
+  <footer>
+    Web version of the MindGuard C++ console project. Rules and keywords are the same as in the console program.
+  </footer>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  /* ---------- Data (same rules as the C++ program) ---------- */
+  var CATEGORIES = ["Banking/OTP", "Prize/Lottery", "Fake Job", "Delivery/Payment", "Investment", "Unknown"];
+  var CAT_UNKNOWN = 5;
+  var KIND_NORMAL = 0, KIND_URGENT = 1, KIND_SECRET = 2;
+
+  var CATEGORY_REASONS = [
+    "Banking scams pretend to be your bank and try to steal your OTP, PIN, password or card details.",
+    "Prize scams say you won something, then ask for a fee or personal details to 'claim' it.",
+    "Fake job scams promise easy money and ask for a registration fee or personal documents.",
+    "Delivery scams say a parcel is waiting and ask you to pay a small fee on a fake link.",
+    "Investment scams promise guaranteed or very high profits with no risk.",
+    "No category-specific scam words were found."
+  ];
+  var CATEGORY_ADVICE = [
+    "Banks never ask for your OTP, PIN or password. Call the number on the back of your card.",
+    "You cannot win a contest you never entered. Never pay a fee to receive a prize.",
+    "Real employers do not charge fees. Research the company before sharing any documents.",
+    "Check the parcel only on the official courier website or app, not through message links.",
+    "If it sounds too good to be true, it is. Check that the company is registered and licensed."
+  ];
+
+  // [phrase, category, points, kind]
+  var KEYWORDS = [
+    ["bank account", 0, 10, 0], ["blocked", 0, 15, 0], ["suspended", 0, 15, 0],
+    ["verify your account", 0, 20, 0], ["update your kyc", 0, 20, 0], ["card number", 0, 20, 0],
+    ["atm card", 0, 10, 0], ["otp", 0, 25, 2], ["pin", 0, 25, 2], ["password", 0, 25, 2], ["cvv", 0, 25, 2],
+    ["congratulations", 1, 15, 0], ["you have won", 1, 25, 0], ["winner", 1, 15, 0], ["lottery", 1, 25, 0],
+    ["prize", 1, 20, 0], ["lucky draw", 1, 20, 0], ["free gift", 1, 15, 0], ["claim your", 1, 15, 0],
+    ["work from home", 2, 15, 0], ["earn per day", 2, 25, 0], ["easy money", 2, 25, 0], ["no experience", 2, 15, 0],
+    ["registration fee", 2, 25, 0], ["job offer", 2, 10, 0], ["part time job", 2, 10, 0],
+    ["parcel", 3, 10, 0], ["package", 3, 10, 0], ["courier", 3, 10, 0], ["delivery fee", 3, 20, 0],
+    ["customs fee", 3, 20, 0], ["failed delivery", 3, 15, 0],
+    ["guaranteed profit", 4, 25, 0], ["double your money", 4, 25, 0], ["risk free", 4, 20, 0],
+    ["high returns", 4, 20, 0], ["crypto", 4, 10, 0], ["bitcoin", 4, 10, 0], ["forex", 4, 10, 0],
+    ["urgent", 5, 15, 1], ["immediately", 5, 15, 1], ["act now", 5, 15, 1], ["final warning", 5, 15, 1],
+    ["last chance", 5, 15, 1], ["within 24 hours", 5, 15, 1], ["expires", 5, 10, 1], ["today", 5, 10, 1]
+  ];
+  var LINK_PARTS = ["http", "www.", "bit.ly", ".com", ".net", ".org", ".xyz"];
+  var LINK_BONUS = 15, COMBO_BONUS = 15;
+
+  var SAMPLES = [
+    "Class is moved to 10 am tomorrow.",
+    "Your parcel is waiting. Pay the delivery fee today.",
+    "URGENT: Your bank account is blocked. Send your OTP now.",
+    "Visit https://bit.ly/abc to claim your FREE GIFT"
+  ];
+
+  var QUIZ = [
+    { q: "A message from your 'bank' asks you to send your OTP to unblock your account. What should you do?",
+      o: ["Send the OTP quickly so the account is not blocked", "Never share it, and call the bank using the number on your card", "Reply and ask them to confirm who they are"],
+      a: 1, e: "Banks never ask for your OTP. Anyone who asks for it is trying to steal from you." },
+    { q: "You get a message saying 'Congratulations! You won a lottery. Pay a small fee to claim your prize.' This is most likely:",
+      o: ["A real prize", "A scam", "A bank notice"],
+      a: 1, e: "You cannot win a lottery you never entered, and real prizes never need an upfront fee." },
+    { q: "Which of these is a warning sign of a scam message?",
+      o: ["Urgent pressure such as 'act now' or 'final warning'", "A message from a friend you know about a normal plan", "A message that does not contain any link"],
+      a: 0, e: "Scammers create pressure so you act before you think." },
+    { q: "A courier message says your parcel is held and asks you to pay a fee through a link. The safest action is:",
+      o: ["Click the link and pay quickly", "Forward the link to your friends", "Check the parcel on the official courier website or app"],
+      a: 2, e: "Always use the official website or app, never the link inside an unexpected message." },
+    { q: "An online job says 'Earn a lot per day from home, no experience, pay a registration fee'. What is the best response?",
+      o: ["Pay the fee, it is a small amount", "Ignore it, real employers do not charge you to hire you", "Send your ID card copy to apply"],
+      a: 1, e: "Asking for a fee is the classic sign of a fake job offer." }
+  ];
+
+  var TIPS = [
+    "Never share your OTP, PIN, password or CVV with anyone, even if they say they are from the bank.",
+    "Do not click links in unexpected messages. Open the official website or app yourself.",
+    "Be careful when a message creates pressure: 'urgent', 'act now', 'final warning'.",
+    "If it sounds too good to be true (free prize, easy money, guaranteed profit), it is probably a scam.",
+    "Real jobs, banks and couriers do not ask you to pay a fee through a message link.",
+    "Check the sender. Look for spelling mistakes and unusual phone numbers or email addresses.",
+    "When unsure, contact the company using the number on its official website or your card.",
+    "Do not send photos of your ID card, bank card or documents to strangers.",
+    "Talk to family or friends before you act. A second opinion can stop a scam.",
+    "Report scam messages to your bank or the authorities, and block the sender."
+  ];
+
+  /* ---------- Analyzer (ported from the C++ code) ---------- */
+  function isWordChar(c) {
+    return (c >= "a" && c <= "z") || (c >= "0" && c <= "9");
+  }
+
+  // True if phrase appears as a whole word/phrase. Both are lowercase.
+  function containsWholeWord(text, phrase) {
+    var pos = text.indexOf(phrase);
+    while (pos !== -1) {
+      var startOk = pos === 0 || !isWordChar(text.charAt(pos - 1));
+      var end = pos + phrase.length;
+      var endOk = end >= text.length || !isWordChar(text.charAt(end));
+      if (startOk && endOk) return true;
+      pos = text.indexOf(phrase, pos + 1);
+    }
+    return false;
+  }
+
+  function containsLink(text) {
+    for (var i = 0; i < LINK_PARTS.length; i++) {
+      if (text.indexOf(LINK_PARTS[i]) !== -1) return true;
+    }
+    return false;
+  }
+
+  function analyze(message) {
+    var lower = message.toLowerCase();
+    var r = {
+      message: message, matches: [], hasLink: false, hasUrgent: false, hasSecret: false,
+      categoryPoints: [0, 0, 0, 0, 0, 0], linkBonus: 0, comboBonus: 0,
+      rawTotal: 0, score: 0, level: "LOW", category: CAT_UNKNOWN
+    };
+
+    KEYWORDS.forEach(function (k) {
+      if (containsWholeWord(lower, k[0])) {
+        r.matches.push({ phrase: k[0], points: k[2] });
+        if (k[3] === KIND_URGENT) {
+          r.hasUrgent = true;           // urgent words do not vote for a category
+        } else {
+          r.categoryPoints[k[1]] += k[2];
+        }
+        if (k[3] === KIND_SECRET) r.hasSecret = true;
+      }
+    });
+
+    r.hasLink = containsLink(lower);
+    if (r.hasLink) r.linkBonus = LINK_BONUS;
+    if (r.hasSecret && r.hasUrgent) r.comboBonus = COMBO_BONUS;
+
+    var total = r.linkBonus + r.comboBonus;
+    r.matches.forEach(function (m) { total += m.points; });
+    r.rawTotal = total;
+    r.score = Math.min(total, 100);
+
+    r.level = r.score >= 60 ? "HIGH" : (r.score >= 30 ? "MEDIUM" : "LOW");
+
+    // Category with the most points; the first one wins a tie (strictly greater).
+    var best = CAT_UNKNOWN, bestPts = 0;
+    for (var c = 0; c < CAT_UNKNOWN; c++) {
+      if (r.categoryPoints[c] > bestPts) { bestPts = r.categoryPoints[c]; best = c; }
+    }
+    r.category = best;
+    return r;
+  }
+
+  /* ---------- Small DOM helper (builds nodes with textContent, so user text is never parsed as HTML) ---------- */
+  function el(tag, attrs, children) {
+    var n = document.createElement(tag);
+    if (attrs) {
+      Object.keys(attrs).forEach(function (k) {
+        if (k === "class") n.className = attrs[k];
+        else if (k === "text") n.textContent = attrs[k];
+        else n.setAttribute(k, attrs[k]);
+      });
+    }
+    (children || []).forEach(function (c) {
+      if (c == null) return;
+      n.appendChild(typeof c === "string" ? document.createTextNode(c) : c);
+    });
+    return n;
+  }
+
+  function levelMeaning(level) {
+    if (level === "HIGH") return "HIGH (60-100): many warning signs together. Treat it as dangerous.";
+    if (level === "MEDIUM") return "MEDIUM (30-59): some warning signs. Be careful and verify it.";
+    return "LOW (0-29): few or no warning signs found. This does NOT prove it is safe.";
+  }
+
+  function recommendations(r) {
+    var list;
+    if (r.level === "HIGH") {
+      list = ["Do NOT reply, click any link, or call any number in the message.",
+              "Never share your OTP, PIN, password or card details.",
+              "Block the sender and report the message to your bank or the authorities."];
+    } else if (r.level === "MEDIUM") {
+      list = ["Do not click links or reply until you have checked the sender.",
+              "Contact the company using its official website or phone number.",
+              "Ask a family member or friend if you are not sure."];
+    } else {
+      list = ["No strong warning signs were found, but stay careful.",
+              "If the sender is unknown or something feels wrong, verify it first."];
+    }
+    if (r.category !== CAT_UNKNOWN) list = list.concat([CATEGORY_ADVICE[r.category]]);
+    return list;
+  }
+
+  /* ---------- Rendering the result ---------- */
+  function renderResult(r, isExample) {
+    var box = document.getElementById("result");
+    box.textContent = "";
+
+    // Score card
+    var score = el("div", { class: "card" }, [
+      isExample ? el("p", { class: "example-tag", text: "Example result for the message above. Press Analyze to check your own text." }) : null,
+      el("div", { class: "score-head" }, [
+        el("div", { class: "score-num" }, [String(r.score), el("small", { text: " / 100" })]),
+        el("span", { class: "pill " + r.level, text: r.level })
+      ]),
+      (function () {
+        var meter = el("div", { class: "meter", role: "img", "aria-label": "Risk score " + r.score + " out of 100" });
+        meter.appendChild(el("div", { class: "meter-fill " + r.level, style: "width:" + r.score + "%" }));
+        meter.appendChild(el("div", { class: "tick", style: "left:30%" }));
+        meter.appendChild(el("div", { class: "tick", style: "left:60%" }));
+        return meter;
+      })(),
+      el("div", { class: "scale" }, [
+        el("span", { style: "left:0;padding-left:0", text: "0 LOW" }),
+        el("span", { style: "left:30%", text: "30 MEDIUM" }),
+        el("span", { style: "left:60%", text: "60 HIGH" }),
+        el("span", { class: "end", style: "right:0", text: "100" })
+      ]),
+      el("dl", { class: "meta" }, [
+        el("div", null, [el("dt", { text: "Possible category" }), el("dd", { text: CATEGORIES[r.category] })]),
+        el("div", null, [el("dt", { text: "Web link" }), el("dd", { text: r.hasLink ? "Yes (+" + r.linkBonus + ")" : "No" })]),
+        el("div", null, [el("dt", { text: "Secret + urgency" }), el("dd", { text: r.comboBonus ? "Yes (+" + r.comboBonus + ")" : "No" })])
+      ])
+    ]);
+    box.appendChild(score);
+
+    // Recommendations
+    var rec = el("div", { class: "card" }, [
+      el("h2", { text: "Safety recommendations" }),
+      el("ul", { class: "plain" }, recommendations(r).map(function (t) { return el("li", { text: t }); }))
+    ]);
+    box.appendChild(rec);
+
+    // Explanation (menu option 3)
+    var rows = r.matches.map(function (m) {
+      return el("tr", null, [el("td", null, [el("code", { text: m.phrase })]), el("td", { class: "num", text: "+" + m.points })]);
+    });
+    if (r.linkBonus) rows.push(el("tr", null, [el("td", { text: "Message contains a web link" }), el("td", { class: "num", text: "+" + r.linkBonus })]));
+    if (r.comboBonus) rows.push(el("tr", null, [el("td", { text: "Asks for a secret (OTP/PIN/password) and creates urgency" }), el("td", { class: "num", text: "+" + r.comboBonus })]));
+    if (!rows.length) rows.push(el("tr", null, [el("td", { text: "No suspicious keywords found" }), el("td", { class: "num", text: "0" })]));
+    rows.push(el("tr", { class: "total" }, [
+      el("td", { text: r.rawTotal > 100 ? "Total (limited to the maximum of 100)" : "Total" }),
+      el("td", { class: "num", text: r.rawTotal > 100 ? r.rawTotal + " → 100" : String(r.rawTotal) })
+    ]));
+
+    var det = el("details", null, [
+      el("summary", { text: "Why this score? Risk explanation" }),
+      el("div", { class: "tablewrap" }, [
+        el("table", null, [
+          el("thead", null, [el("tr", null, [el("th", { text: "Rule matched" }), el("th", { class: "num", text: "Points" })])]),
+          el("tbody", null, rows)
+        ])
+      ]),
+      el("p", { style: "margin-top:12px", text: levelMeaning(r.level) }),
+      el("p", { style: "margin-top:8px" }, [el("strong", { text: "Category: " }), CATEGORIES[r.category] + ". " + CATEGORY_REASONS[r.category]]),
+      (function () {
+        var pts = [];
+        for (var c = 0; c < CAT_UNKNOWN; c++) {
+          if (r.categoryPoints[c] > 0) pts.push(CATEGORIES[c] + ": " + r.categoryPoints[c] + " points");
+        }
+        return pts.length ? el("p", { class: "fine", style: "margin-top:8px", text: "Points per category. " + pts.join(" · ") }) : null;
+      })(),
+      el("p", { class: "fine", style: "margin-top:8px", text: "Limitations: this tool only matches words. It cannot understand meaning, so it can be wrong in both directions. It is not guaranteed fraud detection." })
+    ]);
+    det.open = true;
+    box.appendChild(el("div", { class: "card" }, [det]));
+  }
+
+  /* ---------- History (localStorage, per browser) ---------- */
+  var HKEY = "mindguard-history-v1";
+  function loadHistory() {
+    try {
+      var raw = localStorage.getItem(HKEY);
+      var arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr : [];
+    } catch (e) { return []; }
+  }
+  var memoryHistory = null;  // fallback when storage is unavailable
+  function getHistory() { return memoryHistory || loadHistory(); }
+  function saveHistory(arr) {
+    try { localStorage.setItem(HKEY, JSON.stringify(arr)); memoryHistory = null; }
+    catch (e) { memoryHistory = arr; }
+  }
+  function addHistory(r) {
+    var arr = getHistory();
+    arr.unshift({ t: Date.now(), score: r.score, level: r.level, category: CATEGORIES[r.category], message: r.message });
+    if (arr.length > 100) arr.length = 100;
+    saveHistory(arr);
+  }
+  function renderHistory() {
+    var list = document.getElementById("hist-list");
+    list.textContent = "";
+    var arr = getHistory();
+    if (!arr.length) {
+      list.appendChild(el("p", { class: "fine", text: "No history yet. Analyze a message first." }));
+      return;
+    }
+    arr.forEach(function (h, i) {
+      var when = "";
+      try { when = new Date(h.t).toLocaleString(); } catch (e) { when = ""; }
+      list.appendChild(el("div", { class: "hist-item" }, [
+        el("div", { class: "hist-top" }, [
+          el("span", { class: "mono", text: "#" + (arr.length - i) }),
+          el("span", { class: "mono", text: "Score " + h.score }),
+          el("span", { class: "pill " + h.level, text: h.level }),
+          el("span", { text: h.category }),
+          el("span", { class: "hist-time", text: when })
+        ]),
+        el("div", { class: "hist-msg", text: h.message })
+      ]));
+    });
+  }
+
+  /* ---------- Tabs ---------- */
+  var tabs = ["analyze", "history", "quiz", "tips"];
+  function showTab(name) {
+    tabs.forEach(function (t) {
+      var on = t === name;
+      document.getElementById("panel-" + t).hidden = !on;
+      document.getElementById("tab-" + t).setAttribute("aria-selected", on ? "true" : "false");
+    });
+    if (name === "history") renderHistory();
+  }
+  document.querySelectorAll("nav [data-tab]").forEach(function (b) {
+    b.addEventListener("click", function () { showTab(b.getAttribute("data-tab")); });
+  });
+
+  /* ---------- Analyze controls ---------- */
+  var msgBox = document.getElementById("msg");
+  var errBox = document.getElementById("msg-err");
+
+  document.getElementById("analyze-btn").addEventListener("click", function () {
+    var text = msgBox.value;
+    if (!text.trim()) {
+      errBox.textContent = "Message cannot be empty. Please try again.";
+      document.getElementById("result").textContent = "";
+      msgBox.focus();
+      return;
+    }
+    errBox.textContent = "";
+    var r = analyze(text.trim());
+    renderResult(r, false);
+    addHistory(r);
+  });
+  document.getElementById("clear-btn").addEventListener("click", function () {
+    msgBox.value = "";
+    errBox.textContent = "";
+    document.getElementById("result").textContent = "";
+    msgBox.focus();
+  });
+  document.querySelectorAll("[data-sample]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      msgBox.value = SAMPLES[Number(b.getAttribute("data-sample"))];
+      errBox.textContent = "";
+      document.getElementById("analyze-btn").click();
+    });
+  });
+
+  /* ---------- History controls (two-step clear, no confirm() dialog) ---------- */
+  var armed = false;
+  var clearBtn = document.getElementById("hist-clear");
+  var confirmNote = document.getElementById("hist-confirm");
+  clearBtn.addEventListener("click", function () {
+    if (!armed) {
+      armed = true;
+      clearBtn.textContent = "Click again to delete all";
+      confirmNote.textContent = "This removes every saved analysis from this browser.";
+      return;
+    }
+    saveHistory([]);
+    armed = false;
+    clearBtn.textContent = "Clear history";
+    confirmNote.textContent = "";
+    renderHistory();
+  });
+
+  /* ---------- Quiz ---------- */
+  var quizIndex = 0, quizScore = 0;
+  function renderQuiz() {
+    var box = document.getElementById("quiz-box");
+    box.textContent = "";
+
+    if (quizIndex >= QUIZ.length) {
+      var msg = quizScore === QUIZ.length ? "Excellent! You are well prepared against scams."
+              : quizScore >= 3 ? "Good. Read the safety tips to improve further."
+              : "Keep learning. Read the safety tips and try again.";
+      box.appendChild(el("h2", { text: "Your score: " + quizScore + " out of " + QUIZ.length }));
+      box.appendChild(el("p", { text: msg }));
+      var again = el("button", { class: "btn", type: "button", text: "Try again" });
+      again.style.marginTop = "12px";
+      again.addEventListener("click", function () { quizIndex = 0; quizScore = 0; renderQuiz(); });
+      box.appendChild(again);
+      return;
+    }
+
+    var item = QUIZ[quizIndex];
+    box.appendChild(el("p", { class: "qcount", text: "Question " + (quizIndex + 1) + " of " + QUIZ.length }));
+    box.appendChild(el("h2", { text: item.q }));
+
+    var opts = el("div", { class: "opts" });
+    var feedback = el("div", { class: "feedback", "aria-live": "polite" });
+    var next = el("button", { class: "btn", type: "button", text: quizIndex === QUIZ.length - 1 ? "See score" : "Next question" });
+    next.hidden = true;
+    next.addEventListener("click", function () { quizIndex++; renderQuiz(); });
+
+    var buttons = item.o.map(function (text, i) {
+      var b = el("button", { class: "opt", type: "button", text: (i + 1) + ". " + text });
+      b.addEventListener("click", function () {
+        buttons.forEach(function (x, j) {
+          x.disabled = true;
+          if (j === item.a) x.classList.add("right");
+        });
+        if (i === item.a) {
+          quizScore++;
+          feedback.appendChild(el("b", { class: "ok", text: "Correct! " }));
+        } else {
+          b.classList.add("wrong");
+          feedback.appendChild(el("b", { class: "no", text: "Not correct. The right answer is " + (item.a + 1) + ". " }));
+        }
+        feedback.appendChild(document.createTextNode(item.e));
+        next.hidden = false;
+        next.focus();
+      });
+      opts.appendChild(b);
+      return b;
+    });
+
+    box.appendChild(opts);
+    box.appendChild(feedback);
+    box.appendChild(next);
+  }
+
+  /* ---------- Safety tips ---------- */
+  var tipsList = document.getElementById("tips-list");
+  TIPS.forEach(function (t) { tipsList.appendChild(el("li", { text: t })); });
+
+  /* ---------- Start: a realistic working state with an example already analyzed ---------- */
+  msgBox.value = SAMPLES[2];
+  renderResult(analyze(SAMPLES[2]), true);
+  renderQuiz();
+  renderHistory();
+})();
+</script>
+
+</body>
+</html>
