@@ -1,0 +1,8 @@
+# Compiled program
+mindguard
+mindguard.exe
+*.o
+*.exe
+
+# Created when the program runs
+history.txt
